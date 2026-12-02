@@ -63,32 +63,11 @@ Para conectar de outro computador da rede: `python cliente.py IP_DO_SERVIDOR 500
 - `/ajuda` - mostra os comandos
 - `/sair` - sai do chat
 
-## Usando o Gmail de verdade
-
-1. Ative a verificação em duas etapas na conta Google e crie uma **senha de app**
-2. No `config.json`, mude a parte do `smtp` para:
-
-```json
-"smtp": {
-  "host": "smtp.gmail.com",
-  "porta": 587,
-  "usar_starttls": true,
-  "usuario": "seuemail@gmail.com",
-  "senha": "sua senha de app",
-  "remetente": "seuemail@gmail.com"
-}
-```
-
-3. Informe os e-mails reais ao entrar com o cliente de chat.
-
-Obs: o `config.json` está no `.gitignore` para a senha não ir para o GitHub.
-
 ## Wireshark
 
 Filtros que usamos:
 
 - `tcp.port == 5000` - mensagens do chat e o handshake TCP
 - `tcp.port == 2525` - SMTP com o servidor de teste (dá para ver todos os comandos)
-- `tcp.port == 587` - SMTP com o Gmail (depois do STARTTLS fica tudo criptografado)
 
 Quando testar tudo no mesmo PC, capture na interface de loopback. Para ver a conversa inteira: botão direito no pacote > Follow > TCP Stream.
