@@ -28,30 +28,38 @@ Precisa ter o Python 3 instalado. Não precisa instalar nenhuma biblioteca.
 
 1. Copie o `config.exemplo.json` e renomeie a cópia para `config.json`
 
+   O `config.json` contém apenas as seções `chat` e `smtp`. Os apelidos e e-mails são cadastrados ao conectar.
+
 2. Abra 4 terminais na pasta do projeto e rode um comando em cada:
 
 ```
 python servidor_smtp_teste.py
 python servidor.py
-python cliente.py caio
-python cliente.py alefe
+python cliente.py
+python cliente.py
 ```
 
-3. No terminal do caio, mande uma mensagem marcando alguém que não está online, por exemplo:
+3. Em cada cliente, informe um apelido e um e-mail para notificações. Cadastre, por exemplo, caio e alefe com endereços fictícios.
+
+   Use um apelido de uma palavra. Se um campo estiver vazio, o cliente pede o valor novamente. Se o apelido já estiver online, o cliente pede outro e reaproveita o e-mail informado.
+
+4. Envie uma mensagem normal para conferir o chat. No cliente de alefe, use `/sair`. No cliente de caio, mencione alefe:
 
 ```
-Oi @antonio, tudo certo?
+Oi @alefe, tudo certo?
 ```
 
-O e-mail de aviso vai aparecer no terminal do `servidor_smtp_teste.py`.
+O e-mail de aviso vai aparecer no terminal do `servidor_smtp_teste.py`. Os cadastros ficam em memória até o servidor do chat ser reiniciado.
 
-Para conectar de outro computador da rede: `python cliente.py nome IP_DO_SERVIDOR 5000`
+Use `/online` antes e depois de `/sair` para conferir que alefe saiu da lista de conectados. O endereço usado no aviso pode ser atualizado com `/email seu@email.com`.
+
+Para conectar de outro computador da rede: `python cliente.py IP_DO_SERVIDOR 5000`
 
 ## Comandos do chat
 
 - `@nome` - marca alguém (se estiver offline, recebe e-mail)
 - `/online` - mostra quem está conectado
-- `/email seu@email.com` - cadastra seu e-mail
+- `/email seu@email.com` - atualiza seu e-mail para esta execução do servidor
 - `/ajuda` - mostra os comandos
 - `/sair` - sai do chat
 
@@ -71,7 +79,7 @@ Para conectar de outro computador da rede: `python cliente.py nome IP_DO_SERVIDO
 }
 ```
 
-3. Coloque e-mails reais na parte `usuarios`
+3. Informe os e-mails reais ao entrar com o cliente de chat.
 
 Obs: o `config.json` está no `.gitignore` para a senha não ir para o GitHub.
 

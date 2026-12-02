@@ -15,7 +15,7 @@ HOST = config["chat"]["host"]
 PORTA = config["chat"]["porta"]
 
 clientes = {}  # nome -> socket do cliente
-emails = config["usuarios"]  # nome -> email
+emails = {}  # nome -> email, inclusive para usuarios offline
 trava = threading.Lock()  # pra duas threads nao mexerem no dicionario ao mesmo tempo
 
 
@@ -33,8 +33,7 @@ def mandar_para_todos(texto):
         mandar(sock, texto)
 
 
-def avisar_por_email(nome, autor, texto):
-    destino = emails[nome]
+def avisar_por_email(nome, destino, autor, texto):
     assunto = "Chat Redes - " + autor + " te mencionou"
     corpo = "Oi " + nome + "!\n\n"
     corpo += autor + " te mencionou no chat enquanto voce estava offline:\n\n"
@@ -51,66 +50,85 @@ def ver_mencoes(autor, texto):
     for palavra in texto.split():
         if palavra.startswith("@"):
             nome = palavra[1:].strip(".,!?").lower()
-            if nome in clientes or nome == autor:
-                continue
-            if nome in emails:
-                # thread separada pra o chat nao travar enquanto manda o email
-                threading.Thread(target=avisar_por_email, args=(nome, autor, texto)).start()
+            with trava:
+                if nome == autor or nome in clientes:
+                    continue
+                destino = emails.get(nome)
+            if destino:
+                threading.Thread(
+                    target=avisar_por_email, args=(nome, destino, autor, texto)
+                ).start()
+
+
+def cadastrar_cliente(conn, arq):
+    for linha in arq:
+        campos = linha.split()
+        if len(campos) != 3 or campos[0] != "NICK":
+            mandar(conn, "ERRO informe o apelido e o e-mail no formato NICK apelido email")
+            continue
+
+        nome, email = campos[1].lower(), campos[2]
+        if nome != nome.strip(".,!?"):
+            mandar(conn, "ERRO o apelido não pode começar ou terminar com . , ! ou ?")
+            continue
+
+        boas_vindas = "OK bem-vindo, " + nome + "! Digite /ajuda para ver os comandos\n"
+        with trava:
+            if nome not in clientes:
+                # Confirma o cadastro antes de o socket receber broadcasts.
+                conn.sendall(boas_vindas.encode("utf-8"))
+                clientes[nome] = conn
+                emails[nome] = email
+                return nome
+        mandar(conn, "ERRO esse nome ja esta em uso")
+
+    return None
 
 
 def atender_cliente(conn, endereco):
-    arq = conn.makefile("r", encoding="utf-8")
-
-    # a primeira mensagem tem que ser: NICK nome
-    primeira = arq.readline().strip()
-    if not primeira.startswith("NICK "):
-        mandar(conn, "ERRO primeiro manda NICK nome")
-        conn.close()
-        return
-
-    nome = primeira[5:].strip().lower()
-    with trava:
-        if nome in clientes:
-            mandar(conn, "ERRO esse nome ja esta em uso")
-            conn.close()
-            return
-        clientes[nome] = conn
-
-    print(nome, "entrou", endereco)
-    mandar(conn, "OK bem-vindo, " + nome + "! Digite /ajuda para ver os comandos")
-    mandar_para_todos("INFO " + nome + " entrou no chat")
-
+    nome = None
     try:
-        for linha in arq:
-            texto = linha.strip()
-            if texto == "":
-                continue
+        with conn, conn.makefile("r", encoding="utf-8") as arq:
+            nome = cadastrar_cliente(conn, arq)
+            if nome is None:
+                return
 
-            if texto == "/sair":
-                break
-            elif texto == "/online":
-                mandar(conn, "INFO online: " + ", ".join(clientes.keys()))
-            elif texto.startswith("/email "):
-                email = texto[7:].strip()
-                emails[nome] = email
-                # salva no arquivo pra nao perder
-                with open("config.json", "w", encoding="utf-8") as f:
-                    json.dump(config, f, indent=2, ensure_ascii=False)
-                mandar(conn, "OK email cadastrado: " + email)
-            elif texto == "/ajuda":
-                mandar(conn, "INFO comandos: /online, /email seu@email.com, /sair. Use @nome pra marcar alguem")
-            else:
-                print(nome + ":", texto)
-                mandar_para_todos("MSG " + nome + ": " + texto)
-                ver_mencoes(nome, texto)
-    except:
+            print(nome, "entrou", endereco)
+            mandar_para_todos("INFO " + nome + " entrou no chat")
+
+            for linha in arq:
+                texto = linha.strip()
+                if texto == "":
+                    continue
+
+                if texto == "/sair":
+                    break
+                elif texto == "/online":
+                    with trava:
+                        online = ", ".join(clientes)
+                    mandar(conn, "INFO online: " + online)
+                elif texto == "/email" or texto.startswith("/email "):
+                    email = texto[7:].strip()
+                    if len(email.split()) != 1:
+                        mandar(conn, "ERRO informe um e-mail sem espaços")
+                        continue
+                    with trava:
+                        emails[nome] = email
+                    mandar(conn, "OK email cadastrado: " + email)
+                elif texto == "/ajuda":
+                    mandar(conn, "INFO comandos: /online, /email seu@email.com, /sair. Use @nome pra marcar alguem")
+                else:
+                    print(nome + ":", texto)
+                    mandar_para_todos("MSG " + nome + ": " + texto)
+                    ver_mencoes(nome, texto)
+    except (OSError, UnicodeError):
         pass  # cliente caiu
-
-    with trava:
-        del clientes[nome]
-    conn.close()
-    print(nome, "saiu")
-    mandar_para_todos("INFO " + nome + " saiu do chat")
+    finally:
+        if nome is not None:
+            with trava:
+                del clientes[nome]
+            print(nome, "saiu")
+            mandar_para_todos("INFO " + nome + " saiu do chat")
 
 
 servidor = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

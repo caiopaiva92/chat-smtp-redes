@@ -10,10 +10,5 @@
     "usuario": "",
     "senha": "",
     "remetente": "chat@redes.local"
-  },
-  "usuarios": {
-    "alefe": "alefe@exemplo.com",
-    "antonio": "antonio@exemplo.com",
-    "caio": "caio@exemplo.com"
   }
 }
